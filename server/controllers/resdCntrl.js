@@ -1,6 +1,5 @@
 import asyncHandler from "express-async-handler";
-
-import { prisma } from "../config/prismaConfig.js";
+import { supabase } from "../config/supabaseConfig.js";
 
 export const createResidency = asyncHandler(async (req, res) => {
   const {
@@ -17,8 +16,9 @@ export const createResidency = asyncHandler(async (req, res) => {
 
   console.log(req.body.data);
   try {
-    const residency = await prisma.residency.create({
-      data: {
+    const { data: residency, error } = await supabase
+      .from('residencies')
+      .insert([{
         title,
         description,
         price,
@@ -27,26 +27,34 @@ export const createResidency = asyncHandler(async (req, res) => {
         city,
         facilities,
         image,
-        owner: { connect: { email: userEmail } },
-      },
-    });
+        user_email: userEmail
+      }])
+      .select()
+      .single();
+
+    if (error) {
+       // Code 23505 is PostgreSQL's unique violation
+      if (error.code === '23505') {
+        throw new Error("A residency with address already there");
+      }
+      throw new Error(error.message);
+    }
 
     res.send({ message: "Residency created successfully", residency });
   } catch (err) {
-    if (err.code === "P2002") {
-      throw new Error("A residency with address already there");
-    }
     throw new Error(err.message);
   }
 });
 
 // function to get all the documents/residencies
 export const getAllResidencies = asyncHandler(async (req, res) => {
-  const residencies = await prisma.residency.findMany({
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
+  const { data: residencies, error } = await supabase
+    .from('residencies')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+
   res.send(residencies);
 });
 
@@ -55,9 +63,14 @@ export const getResidency = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
   try {
-    const residency = await prisma.residency.findUnique({
-      where: { id },
-    });
+    const { data: residency, error } = await supabase
+      .from('residencies')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) throw new Error(error.message);
+
     res.send(residency);
   } catch (err) {
     throw new Error(err.message);

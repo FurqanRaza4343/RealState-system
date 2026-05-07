@@ -1,6 +1,6 @@
 import express from "express";
 import { createResidency, getAllResidencies, getResidency } from "../controllers/resdCntrl.js";
-import jwtCheck from "../config/auth0Config.js";
+import jwtCheck from "../config/supabaseAuth.js";
 const router = express.Router();
 
 router.post("/create", jwtCheck, createResidency)
